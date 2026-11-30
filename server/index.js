@@ -105,6 +105,10 @@ app.post("/api/recipes/generate", async (req, res) => {
   return res.json({ recipe });
 });
 
-app.listen(port, "127.0.0.1", () => {
-  console.log(`SmartPantry AI API listening on http://127.0.0.1:${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, "127.0.0.1", () => {
+    console.log(`SmartPantry AI API listening on http://127.0.0.1:${port}`);
+  });
+}
+
+export default app;
