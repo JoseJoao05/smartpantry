@@ -13,6 +13,7 @@ import {
   newProductId,
   DEFAULT_CATEGORIES,
 } from "../services/pantryStorage";
+import { DATA_IMPORTED_EVENT } from "../services/dataPortability";
 
 const Context = createContext(null);
 
@@ -29,6 +30,11 @@ function normalize(values) {
 export function PantryProvider({ children }) {
   const [state, setState] = useState(loadPantry);
   useEffect(() => savePantry(state), [state]);
+  useEffect(() => {
+    const reload = () => setState(loadPantry());
+    window.addEventListener(DATA_IMPORTED_EVENT, reload);
+    return () => window.removeEventListener(DATA_IMPORTED_EVENT, reload);
+  }, []);
 
   const categories = [...DEFAULT_CATEGORIES, ...state.categories];
 

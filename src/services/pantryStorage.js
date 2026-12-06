@@ -1,6 +1,6 @@
 const KEY = "smartpantry:v1:pantry";
 export const PANTRY_INITIALIZED_KEY = "smartpantry:v1:pantry-initialized";
-const STARTER_KEY = "smartpantry:v1:starter-pantry-v1";
+export const STARTER_PANTRY_KEY = "smartpantry:v1:starter-pantry-v1";
 const INITIALIZED_KEY = PANTRY_INITIALIZED_KEY;
 
 export const DEFAULT_CATEGORIES = [
@@ -64,13 +64,13 @@ export function loadPantry() {
     if (raw === null) {
       if (
         localStorage.getItem(INITIALIZED_KEY) === "true" ||
-        localStorage.getItem(STARTER_KEY) === "true"
+        localStorage.getItem(STARTER_PANTRY_KEY) === "true"
       ) return empty();
 
       const starter = createStarterPantry();
       localStorage.setItem(KEY, JSON.stringify(starter));
       localStorage.setItem(INITIALIZED_KEY, "true");
-      localStorage.setItem(STARTER_KEY, "true");
+      localStorage.setItem(STARTER_PANTRY_KEY, "true");
       return starter;
     }
 
@@ -79,12 +79,12 @@ export function loadPantry() {
 
     if (
       parsed.products.length === 0 &&
-      localStorage.getItem(STARTER_KEY) !== "true"
+      localStorage.getItem(STARTER_PANTRY_KEY) !== "true"
     ) {
       const starter = createStarterPantry();
       localStorage.setItem(KEY, JSON.stringify(starter));
       localStorage.setItem(INITIALIZED_KEY, "true");
-      localStorage.setItem(STARTER_KEY, "true");
+      localStorage.setItem(STARTER_PANTRY_KEY, "true");
       return starter;
     }
 

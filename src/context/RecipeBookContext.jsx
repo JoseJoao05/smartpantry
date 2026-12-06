@@ -20,12 +20,18 @@ import {
   saveRecipeToCollection,
   emptyRecipeBook,
 } from "../services/recipeBookStorage";
+import { DATA_IMPORTED_EVENT } from "../services/dataPortability";
 
 const Context = createContext(null);
 
 export function RecipeBookProvider({ children }) {
   const [state, setState] = useState(loadRecipeBook);
   useEffect(() => saveRecipeBook(state), [state]);
+  useEffect(() => {
+    const reload = () => setState(loadRecipeBook());
+    window.addEventListener(DATA_IMPORTED_EVENT, reload);
+    return () => window.removeEventListener(DATA_IMPORTED_EVENT, reload);
+  }, []);
 
   function saveRecipe(recipe) {
     const result = saveRecipeToBook(state, recipe);

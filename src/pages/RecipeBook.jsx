@@ -1,9 +1,101 @@
-import React, { useState } from "react";
-import { ChevronLeft, Search, FolderPlus, Trash2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronLeft, Search, FolderPlus, Trash2, Play } from "lucide-react";
 import { BottomNav } from "../components/UI";
 import { useRecipeBook } from "../context/RecipeBookContext";
 import { sourceLabel } from "../services/recipeBookStorage";
 import { RecipeImage } from "../components/RecipeImage";
+import { CookMode } from "../components/CookMode";
+import { cookModeBlocker } from "../services/cookMode";
+import { ingredientOverlap } from "../services/recipeService";
+import { usePantry } from "../context/PantryContext";
+
+function RecipeRemovalDialog({ recipe, onCancel, onConfirm }) {
+  const dialogRef = useRef(null);
+  const cancelRef = useRef(null);
+
+  useEffect(() => {
+    if (!recipe) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement;
+    document.body.style.overflow = "hidden";
+    cancelRef.current?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onCancel();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!dialogRef.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [Boolean(recipe), onCancel]);
+
+  if (!recipe) return null;
+
+  return (
+    <div
+      className="recipe-removal-backdrop"
+      data-testid="recipe-removal-confirmation"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <section
+        className="recipe-removal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recipe-removal-title"
+        aria-describedby="recipe-removal-description"
+        ref={dialogRef}
+      >
+        <h2 id="recipe-removal-title">Remover receita?</h2>
+        <p id="recipe-removal-description">
+          Queres remover “{recipe.name}” do Livro de Receitas? Esta ação não pode ser anulada.
+        </p>
+        <div className="recipe-removal-actions">
+          <button
+            type="button"
+            className="outline"
+            data-testid="recipe-removal-cancel"
+            onClick={onCancel}
+            ref={cancelRef}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="recipe-removal-confirm"
+            data-testid="recipe-removal-confirm"
+            onClick={onConfirm}
+          >
+            Remover receita
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export function RecipeBook({ go }) {
   const {
@@ -19,7 +111,10 @@ export function RecipeBook({ go }) {
     createFolder,
     addRecipeToFolder,
   } = useRecipeBook();
+  const { products } = usePantry();
   const [selectedRecipeId, setSelectedRecipeId] = useState(null);
+  const [recipeToRemove, setRecipeToRemove] = useState(null);
+  const [cookingRecipe, setCookingRecipe] = useState(null); // receita aberta no Cook Mode
   const [selectedCollectionId, setSelectedCollectionId] = useState(null);
   const [selectedFolderId, setSelectedFolderId] = useState(null);
   const [collectionName, setCollectionName] = useState("");
@@ -43,6 +138,8 @@ export function RecipeBook({ go }) {
             ? "recipes"
             : key === "book"
               ? "recipe-book"
+              : key === "settings"
+                ? "settings"
               : "future",
     );
 
@@ -57,7 +154,26 @@ export function RecipeBook({ go }) {
     setCollectionError("");
   }
 
+  function confirmRecipeRemoval() {
+    if (!recipeToRemove) return;
+    removeRecipe(recipeToRemove.id);
+    if (selectedRecipeId === recipeToRemove.id) setSelectedRecipeId(null);
+    setRecipeToRemove(null);
+  }
+
+  if (cookingRecipe) {
+    return <CookMode
+        recipe={cookingRecipe}
+        onExit={() => setCookingRecipe(null)}
+        onHome={() => go("dashboard")}
+      />;
+  }
+
   if (selectedRecipe) {
+    const cookBlocker = cookModeBlocker(
+      selectedRecipe,
+      ingredientOverlap(selectedRecipe, products),
+    );
     return (
       <section className="screen pantry" data-testid="recipe-book-details">
         <header className="sub-head">
@@ -125,7 +241,23 @@ export function RecipeBook({ go }) {
           </div>
         )}
         <button
-          className="primary"
+          type="button"
+          className="primary cook-start"
+          data-testid={`cook-mode-start-${selectedRecipe.name}`}
+          disabled={Boolean(cookBlocker)}
+          onClick={() => !cookBlocker && setCookingRecipe(selectedRecipe)}
+        >
+          <Play size={18} /> Cozinhar (Cook Mode)
+        </button>
+        {cookBlocker && (
+          <small className="cook-unavailable" data-testid={`cook-mode-blocked-${selectedRecipe.name}`}>
+            {selectedRecipe.steps?.length
+              ? cookBlocker
+              : "Esta receita foi guardada sem passos de preparação. Remove-a e volta a guardá-la a partir de Receitas."}
+          </small>
+        )}
+        <button
+          className="outline"
           type="button"
           data-testid={`mark-prepared-${selectedRecipe.name}`}
           onClick={() => markPrepared(selectedRecipe.id)}
@@ -136,13 +268,15 @@ export function RecipeBook({ go }) {
           className="outline"
           type="button"
           data-testid={`remove-recipe-${selectedRecipe.name}`}
-          onClick={() => {
-            removeRecipe(selectedRecipe.id);
-            setSelectedRecipeId(null);
-          }}
+          onClick={() => setRecipeToRemove(selectedRecipe)}
         >
           Remover do livro
         </button>
+        <RecipeRemovalDialog
+          recipe={recipeToRemove}
+          onCancel={() => setRecipeToRemove(null)}
+          onConfirm={confirmRecipeRemoval}
+        />
         <BottomNav current="book" onNavigate={navigate} />
       </section>
     );
@@ -260,7 +394,7 @@ export function RecipeBook({ go }) {
                     className="outline danger-outline"
                     aria-label={`Remover ${recipe.name} do livro`}
                     data-testid={`remove-recipe-${recipe.name}`}
-                    onClick={() => removeRecipe(recipe.id)}
+                    onClick={() => setRecipeToRemove(recipe)}
                   >
                     <Trash2 size={16} /> Remover do livro
                   </button>
@@ -403,6 +537,11 @@ export function RecipeBook({ go }) {
       )}
 
       <BottomNav current="book" onNavigate={navigate} />
+      <RecipeRemovalDialog
+        recipe={recipeToRemove}
+        onCancel={() => setRecipeToRemove(null)}
+        onConfirm={confirmRecipeRemoval}
+      />
     </section>
   );
 }

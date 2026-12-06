@@ -12,6 +12,7 @@ import { Pantry } from "./pages/Pantry";
 import { Recipes } from "./pages/Recipes";
 import { ShoppingList } from "./pages/ShoppingList";
 import { RecipeBook } from "./pages/RecipeBook";
+import { Notifications } from "./pages/Notifications";
 import { PantryProvider } from "./context/PantryContext";
 import { ShoppingListProvider } from "./context/ShoppingListContext";
 import { RecipeBookProvider } from "./context/RecipeBookContext";
@@ -77,6 +78,8 @@ function App() {
           <RecipeBook go={go} />
         ) : page === "shopping" ? (
           <ShoppingList go={go} />
+        ) : page === "notifications" ? (
+          <Notifications go={go} />
         ) : (
           <section className="screen placeholder">
             <h1>Em desenvolvimento</h1>

@@ -8,11 +8,13 @@ import { useRecipeBook } from "../context/RecipeBookContext";
 import { isExpiringSoon, daysUntil } from "../services/pantryStorage";
 import { expiryLabel } from "./Pantry";
 import { dietLabel } from "../services/profileStorage";
+import { getNotifications } from "../services/notifications";
 export function Dashboard({ go }) {
   const { activeProfile, profiles, switchProfile } = useHousehold();
   const { products } = usePantry();
   const { items } = useShoppingList();
   const { recipes } = useRecipeBook();
+  const notificationCount = getNotifications({ products, items, recipes }).length;
   const [selectOpen, setSelectOpen] = useState(false);
   const expiring = products
     .filter(isExpiringSoon)
@@ -29,7 +31,18 @@ export function Dashboard({ go }) {
         </span>
         <div className="header-actions">
           <button aria-label="Lista de compras" data-testid="shopping-list-icon" onClick={() => go("shopping")}><ShoppingCart size={19} /></button>
-          <button aria-label="Notificações" onClick={() => go("future")}><Bell size={19} /></button>
+          <button
+            className="notification-trigger"
+            aria-label={`Notificações${notificationCount ? ` (${notificationCount})` : ""}`}
+            onClick={() => go("notifications")}
+          >
+            <Bell size={19} />
+            {notificationCount > 0 && (
+              <span className="notification-badge" aria-hidden="true">
+                {notificationCount > 9 ? "9+" : notificationCount}
+              </span>
+            )}
+          </button>
         </div>
       </header>
       <div className="dashboard-content">

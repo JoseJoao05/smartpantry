@@ -76,6 +76,12 @@ export function Profiles({ go }) {
               <small>
                 {p.servings} porções · {dietLabel(p.diet)}
               </small>
+              {p.allergies?.length > 0 && (
+                <small>Alergias: {p.allergies.join(", ")}</small>
+              )}
+              {p.excluded?.length > 0 && (
+                <small>A excluir: {p.excluded.join(", ")}</small>
+              )}
             </div>
             <div className="profile-buttons">
               <button

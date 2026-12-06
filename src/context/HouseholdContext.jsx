@@ -11,10 +11,16 @@ import {
   validateProfile,
   newProfileId,
 } from "../services/profileStorage";
+import { DATA_IMPORTED_EVENT } from "../services/dataPortability";
 const Context = createContext(null);
 export function HouseholdProvider({ children }) {
   const [state, setState] = useState(loadHousehold);
   useEffect(() => saveHousehold(state), [state]);
+  useEffect(() => {
+    const reload = () => setState(loadHousehold());
+    window.addEventListener(DATA_IMPORTED_EVENT, reload);
+    return () => window.removeEventListener(DATA_IMPORTED_EVENT, reload);
+  }, []);
   const activeProfile =
     state.profiles.find((p) => p.id === state.activeProfileId) ?? null;
   function createProfile(values) {

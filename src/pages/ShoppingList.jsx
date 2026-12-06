@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { ChevronLeft, Edit3, Plus, ShoppingCart, Trash2, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronLeft, Edit3, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { BottomNav } from "../components/UI";
 import { useHousehold } from "../context/HouseholdContext";
 import { usePantry } from "../context/PantryContext";
@@ -68,12 +68,14 @@ function TransferForm({ items, onCancel, onComplete }) {
     Object.fromEntries(items.map((item) => [item.id, { category: categories[0] || "Other", quantity: item.quantity, expiresIn: "" }])),
   );
   const [error, setError] = useState("");
+  const [invalid, setInvalid] = useState({}); // { [itemId]: "expiresIn" | "quantity" }
   const [newCategoryFor, setNewCategoryFor] = useState(null);
   const [newCategory, setNewCategory] = useState("");
 
   function patch(id, key, value) {
     setValues((current) => ({ ...current, [id]: { ...current[id], [key]: value } }));
     setError("");
+    setInvalid({});
   }
   function createCategory(id) {
     const result = addCategory(newCategory);
@@ -84,12 +86,18 @@ function TransferForm({ items, onCancel, onComplete }) {
   }
   function confirm(event) {
     event.preventDefault();
-    if (items.some((item) => !values[item.id].expiresIn)) {
+    const withoutExpiry = items.filter((item) => !values[item.id].expiresIn);
+    if (withoutExpiry.length) {
       setError("A data de validade é obrigatória");
+      setInvalid(Object.fromEntries(withoutExpiry.map((item) => [item.id, "expiresIn"])));
+      document.getElementById(`transfer-expiry-${withoutExpiry[0].id}`)?.focus();
       return;
     }
-    if (items.some((item) => !Number.isFinite(Number(values[item.id].quantity)) || Number(values[item.id].quantity) <= 0)) {
+    const badQuantity = items.filter((item) => !Number.isFinite(Number(values[item.id].quantity)) || Number(values[item.id].quantity) <= 0);
+    if (badQuantity.length) {
       setError("A quantidade deve ser superior a 0");
+      setInvalid(Object.fromEntries(badQuantity.map((item) => [item.id, "quantity"])));
+      document.getElementById(`transfer-quantity-${badQuantity[0].id}`)?.focus();
       return;
     }
     for (const item of items) {
@@ -119,7 +127,7 @@ function TransferForm({ items, onCancel, onComplete }) {
           <div className="transfer-item" key={item.id} data-testid={`transfer-${item.name}`}>
             <strong>{item.name}</strong>
             <div className="row-2">
-              <label>Quantidade<input type="number" min="0" step="any" value={values[item.id].quantity} onChange={(e) => patch(item.id, "quantity", e.target.value)} /></label>
+              <label>Quantidade<input id={`transfer-quantity-${item.id}`} type="number" min="0" step="any" aria-invalid={invalid[item.id] === "quantity"} value={values[item.id].quantity} onChange={(e) => patch(item.id, "quantity", e.target.value)} /></label>
               <label>Categoria
                 <select value={values[item.id].category} onChange={(e) => patch(item.id, "category", e.target.value)}>
                   {categories.map((category) => (
@@ -138,12 +146,24 @@ function TransferForm({ items, onCancel, onComplete }) {
             ) : (
               <button type="button" className="link-button" onClick={() => setNewCategoryFor(item.id)}>Criar categoria personalizada</button>
             )}
-            <label>Validade (dias)
-              <input type="number" min="1" value={values[item.id].expiresIn} onChange={(e) => patch(item.id, "expiresIn", e.target.value)} />
+            <label>Validade (dias a partir de hoje) *
+              <input
+                id={`transfer-expiry-${item.id}`}
+                data-testid={`transfer-expiry-${item.name}`}
+                type="number"
+                min="1"
+                placeholder="Ex.: 7"
+                aria-invalid={invalid[item.id] === "expiresIn"}
+                value={values[item.id].expiresIn}
+                onChange={(e) => patch(item.id, "expiresIn", e.target.value)}
+              />
             </label>
+            {invalid[item.id] && (
+              <small className="error" role="alert" data-testid={`transfer-error-${item.name}`}>{error}</small>
+            )}
           </div>
         ))}
-        {error && <small className="error" role="alert">{error}</small>}
+        {error && !Object.keys(invalid).length && <small className="error" role="alert">{error}</small>}
         <div className="form-actions">
           <button className="primary" data-testid="confirm-transfer" type="submit">Confirmar transferência</button>
           <button className="outline" type="button" onClick={onCancel}>Cancelar</button>
@@ -159,6 +179,12 @@ export function ShoppingList({ go }) {
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
   const [transferring, setTransferring] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [profileOpen, setProfileOpen] = useState(false);
   const checked = useMemo(() => items.filter((item) => item.checked), [items]);
   function navigate(key) {
@@ -232,7 +258,18 @@ export function ShoppingList({ go }) {
       )}
       <button className="primary shopping-add" data-testid="add-shopping-item" onClick={() => setCreating(true)}><Plus size={18} /> Adicionar item</button>
       <button className="outline shopping-transfer" data-testid="move-to-pantry" disabled={!checked.length} onClick={() => setTransferring(true)}>Mover para a despensa ({checked.length})</button>
-      {transferring && <TransferForm items={checked} onCancel={() => setTransferring(false)} onComplete={(ids) => { removeItems(ids); setTransferring(false); }} />}
+      {transferring && <TransferForm items={checked} onCancel={() => setTransferring(false)} onComplete={(ids) => {
+        const names = checked.filter((item) => ids.includes(item.id)).map((item) => item.name);
+        removeItems(ids);
+        setTransferring(false);
+        setNotice(`Movido para a despensa: ${names.join(", ")}.`);
+      }} />}
+      {notice && (
+        <div className="save-recipe-toast" role="status" data-testid="transfer-toast">
+          <CheckCircle2 size={18} />
+          <span>{notice}</span>
+        </div>
+      )}
       <BottomNav current="home" onNavigate={navigate} />
     </section>
   );
