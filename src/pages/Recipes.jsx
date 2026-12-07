@@ -10,6 +10,7 @@ import { useShoppingList } from "../context/ShoppingListContext";
 import { useRecipeBook } from "../context/RecipeBookContext";
 import { daysUntil, isExpiringSoon } from "../services/pantryStorage";
 import { sourceLabel } from "../services/recipeBookStorage";
+import { recipeShoppingQuantity } from "../services/recipeShopping";
 import { dietLabel } from "../services/profileStorage";
 import { requestAiRecipe } from "../services/sousChefService";
 import {
@@ -90,14 +91,6 @@ function applyRecipeSubstitutions(recipe, substitutions) {
     }, step),
   );
   return { ...recipe, ingredients, ingredientQuantities, steps };
-}
-
-function recipeShoppingQuantity(recipe, ingredient) {
-  const raw = recipe.ingredientQuantities?.[ingredient] || "";
-  const parsed = raw ? parseQuantity(raw) : null;
-  if (!parsed) return { quantity: 1, unit: "un" };
-  const unit = raw.match(/^\s*\d+(?:[.,]\d+)?(?:\s+\d+\/\d+|\/\d+)?\s*(.*?)\s*$/)?.[1];
-  return { quantity: parsed.amount, unit: unit?.trim() || "un" };
 }
 
 function recipeShoppingKey(name, unit) {

@@ -864,6 +864,26 @@ button:disabled {
   min-height: 0;
   background: linear-gradient(180deg, #fbfdfb 0%, #fff 42%);
 }
+.recipe-book-details {
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  scrollbar-gutter: stable;
+}
+.recipe-book-details > .bottom-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.recipe-book-add-missing {
+  margin-top: 16px;
+}
+.recipe-book-shopping-error {
+  border-color: #efc3c3;
+  background: #fff8f8;
+  color: #b32929;
+}
 .pantry .product-list {
   flex: 1;
   min-height: 0;

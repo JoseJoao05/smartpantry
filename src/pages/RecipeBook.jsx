@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Search, FolderPlus, Trash2, Play } from "lucide-react";
+import { ChevronLeft, Search, FolderPlus, Trash2, Play, ShoppingCart, CheckCircle2 } from "lucide-react";
 import { BottomNav } from "../components/UI";
 import { useRecipeBook } from "../context/RecipeBookContext";
+import { useShoppingList } from "../context/ShoppingListContext";
 import { sourceLabel } from "../services/recipeBookStorage";
 import { RecipeImage } from "../components/RecipeImage";
 import { CookMode } from "../components/CookMode";
 import { cookModeBlocker } from "../services/cookMode";
-import { ingredientOverlap } from "../services/recipeService";
+import { ingredientMatches, ingredientOverlap } from "../services/recipeService";
+import { recipeShoppingQuantity } from "../services/recipeShopping";
 import { usePantry } from "../context/PantryContext";
 
 function RecipeRemovalDialog({ recipe, onCancel, onConfirm }) {
@@ -113,6 +115,7 @@ export function RecipeBook({ go }) {
     deleteFolder,
   } = useRecipeBook();
   const { products } = usePantry();
+  const { items: shoppingItems, syncRecipeItems } = useShoppingList();
   const [selectedRecipeId, setSelectedRecipeId] = useState(null);
   const [recipeToRemove, setRecipeToRemove] = useState(null);
   const [cookingRecipe, setCookingRecipe] = useState(null); // receita aberta no Cook Mode
@@ -122,6 +125,13 @@ export function RecipeBook({ go }) {
   const [folderName, setFolderName] = useState("");
   const [collectionError, setCollectionError] = useState("");
   const [folderError, setFolderError] = useState("");
+  const [shoppingNotice, setShoppingNotice] = useState(null);
+
+  useEffect(() => {
+    if (!shoppingNotice) return undefined;
+    const timer = setTimeout(() => setShoppingNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [shoppingNotice]);
 
   const selectedRecipe = recipes.find((recipe) => recipe.id === selectedRecipeId);
   const selectedCollection = collections.find(
@@ -162,6 +172,39 @@ export function RecipeBook({ go }) {
     setRecipeToRemove(null);
   }
 
+  function addMissingIngredients(recipe, missingIngredients) {
+    const linkedItems = shoppingItems.filter(
+      (item) => Number(item.recipeQuantities?.[recipe.id]) > 0,
+    );
+    const desired = linkedItems.map((item) => ({
+      name: item.name,
+      quantity: Number(item.recipeQuantities[recipe.id]),
+      unit: item.unit,
+      checked: false,
+    }));
+    const addedNames = [];
+
+    missingIngredients.forEach((ingredient) => {
+      if (linkedItems.some((item) => ingredientMatches(ingredient, item.name))) return;
+      const { quantity, unit } = recipeShoppingQuantity(recipe, ingredient);
+      desired.push({ name: ingredient, quantity, unit, checked: false });
+      addedNames.push(ingredient);
+    });
+
+    const result = syncRecipeItems(recipe.id, desired);
+    if (!result.ok) {
+      setShoppingNotice({
+        message: "Não foi possível adicionar os ingredientes. Verifica as quantidades.",
+        type: "error",
+      });
+      return;
+    }
+    setShoppingNotice({
+      message: `Adicionados à lista de compras: ${addedNames.join(", ")}.`,
+      type: "success",
+    });
+  }
+
   if (cookingRecipe) {
     return <CookMode
         recipe={cookingRecipe}
@@ -175,8 +218,22 @@ export function RecipeBook({ go }) {
       selectedRecipe,
       ingredientOverlap(selectedRecipe, products),
     );
+    const missingIngredients = ingredientOverlap(selectedRecipe, products).missing;
+    const linkedMissingIngredients = missingIngredients.filter((ingredient) =>
+      shoppingItems.some(
+        (item) =>
+          Number(item.recipeQuantities?.[selectedRecipe.id]) > 0 &&
+          ingredientMatches(ingredient, item.name),
+      ),
+    );
+    const ingredientsToAdd = missingIngredients.filter(
+      (ingredient) => !linkedMissingIngredients.includes(ingredient),
+    );
     return (
-      <section className="screen pantry" data-testid="recipe-book-details">
+      <section
+        className="screen pantry recipe-book-details"
+        data-testid="recipe-book-details"
+      >
         <header className="sub-head">
           <button
             aria-label="Voltar ao livro de receitas"
@@ -228,6 +285,20 @@ export function RecipeBook({ go }) {
             ))}
           </div>
         )}
+        {missingIngredients.length > 0 && (
+          <button
+            type="button"
+            className="outline recipe-book-add-missing"
+            data-testid={`recipe-book-add-missing-${selectedRecipe.name}`}
+            disabled={!ingredientsToAdd.length}
+            onClick={() => addMissingIngredients(selectedRecipe, ingredientsToAdd)}
+          >
+            <ShoppingCart size={18} />
+            {ingredientsToAdd.length
+              ? `Adicionar ingredientes em falta (${ingredientsToAdd.length})`
+              : "Ingredientes em falta já adicionados"}
+          </button>
+        )}
         {selectedRecipe.steps && (
           <div
             className="recipe-steps"
@@ -278,6 +349,16 @@ export function RecipeBook({ go }) {
           onCancel={() => setRecipeToRemove(null)}
           onConfirm={confirmRecipeRemoval}
         />
+        {shoppingNotice && (
+          <div
+            className={`save-recipe-toast ${shoppingNotice.type === "error" ? "recipe-book-shopping-error" : ""}`}
+            role={shoppingNotice.type === "error" ? "alert" : "status"}
+            data-testid="recipe-book-shopping-notice"
+          >
+            {shoppingNotice.type === "success" && <CheckCircle2 size={18} />}
+            <span>{shoppingNotice.message}</span>
+          </div>
+        )}
         <BottomNav current="book" onNavigate={navigate} />
       </section>
     );
