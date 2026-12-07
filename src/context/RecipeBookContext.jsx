@@ -17,6 +17,7 @@ import {
   deleteRecipeCollection,
   createRecipeFolder,
   addRecipeToFolder as addRecipeToFolderState,
+  deleteRecipeFolder,
   saveRecipeToCollection,
   emptyRecipeBook,
 } from "../services/recipeBookStorage";
@@ -96,6 +97,10 @@ export function RecipeBookProvider({ children }) {
     setState((old) => addRecipeToFolderState(old, recipeId, folderId));
   }
 
+  function deleteFolder(id) {
+    setState((old) => deleteRecipeFolder(old, id));
+  }
+
   const value = useMemo(
     () => ({
       recipes: state.recipes,
@@ -112,6 +117,7 @@ export function RecipeBookProvider({ children }) {
       removeRecipeFromCollection,
       createFolder,
       addRecipeToFolder,
+      deleteFolder,
       reset: () => setState(emptyRecipeBook()),
     }),
     [state],

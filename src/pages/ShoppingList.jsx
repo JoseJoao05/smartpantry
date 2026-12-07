@@ -31,7 +31,12 @@ function ItemForm({ initial, onSave, onCancel }) {
     <form className="shopping-form" onSubmit={submit} noValidate data-testid="shopping-item-form">
       <label>
         Nome do produto
-        <input data-testid="shopping-name" value={form.name} onChange={(e) => patch("name", e.target.value)} />
+        <input
+          data-testid="shopping-name"
+          aria-invalid={Boolean(errors.name)}
+          value={form.name}
+          onChange={(e) => patch("name", e.target.value)}
+        />
         {errors.name && <small className="error" role="alert">{errors.name}</small>}
       </label>
       <div className="row-2">
@@ -42,6 +47,7 @@ function ItemForm({ initial, onSave, onCancel }) {
             type="number"
             min="0"
             step="any"
+            aria-invalid={Boolean(errors.quantity)}
             value={form.quantity}
             onChange={(e) => patch("quantity", e.target.value)}
           />

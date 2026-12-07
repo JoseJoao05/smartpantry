@@ -234,3 +234,15 @@ export function addRecipeToFolder(state, recipeId, folderId) {
   return { ...state, folders, recipes };
 }
 
+/** Elimina a pasta sem eliminar as receitas; limpa as referências à pasta nas receitas. */
+export function deleteRecipeFolder(state, folderId) {
+  return {
+    ...state,
+    folders: (state.folders || []).filter((folder) => folder.id !== folderId),
+    recipes: (state.recipes || []).map((recipe) => ({
+      ...recipe,
+      folderIds: (recipe.folderIds || []).filter((id) => id !== folderId),
+    })),
+  };
+}
+

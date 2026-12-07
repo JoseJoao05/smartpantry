@@ -110,6 +110,7 @@ export function RecipeBook({ go }) {
     removeRecipeFromCollection,
     createFolder,
     addRecipeToFolder,
+    deleteFolder,
   } = useRecipeBook();
   const { products } = usePantry();
   const [selectedRecipeId, setSelectedRecipeId] = useState(null);
@@ -297,36 +298,44 @@ export function RecipeBook({ go }) {
       {selectedCollection ? (
         <div data-testid={`collection-${selectedCollection.name}`}>
           <button
-            className="textlink"
+            className="recipe-book-back"
             type="button"
             onClick={() => setSelectedCollectionId(null)}
           >
+            <ChevronLeft size={17} />
             Voltar ao livro
           </button>
-          <h2>{selectedCollection.name}</h2>
+          <h2 className="recipe-book-section-title">{selectedCollection.name}</h2>
           {(selectedCollection.recipeIds || []).length === 0 && (
-            <p data-testid={`collection-empty-${selectedCollection.name}`}>
-              Esta coleção não tem receitas.
+            <p
+              className="collection-empty-state"
+              data-testid={`collection-empty-${selectedCollection.name}`}
+            >
+              Esta coleção ainda não tem receitas.
             </p>
           )}
           {(selectedCollection.recipeIds || []).map((recipeId) => {
             const recipe = recipes.find((item) => item.id === recipeId);
             return recipe ? (
-              <div className="recipe-book-card" key={recipe.id}>
+              <div className="recipe-book-card collection-recipe-card" key={recipe.id}>
                 <button
                   type="button"
+                  className="collection-recipe-title"
                   data-testid={`collection-recipe-${recipe.name}`}
                   onClick={() => setSelectedRecipeId(recipe.id)}
                 >
-                  {recipe.name}
+                  <strong>{recipe.name}</strong>
+                  <small>{sourceLabel(recipe.source)} · Abrir receita</small>
                 </button>
                 <button
                   type="button"
+                  className="outline danger-outline collection-remove-action"
                   data-testid={`remove-from-collection-${recipe.name}`}
                   onClick={() =>
                     removeRecipeFromCollection(recipe.id, selectedCollection.id)
                   }
                 >
+                  <Trash2 size={16} />
                   Remover da coleção
                 </button>
               </div>
@@ -336,13 +345,14 @@ export function RecipeBook({ go }) {
       ) : selectedFolder ? (
         <div data-testid={`folder-${selectedFolder.name}`}>
           <button
-            className="textlink"
+            className="recipe-book-back"
             type="button"
             onClick={() => setSelectedFolderId(null)}
           >
+            <ChevronLeft size={17} />
             Voltar ao livro
           </button>
-          <h2>{selectedFolder.name}</h2>
+          <h2 className="recipe-book-section-title">{selectedFolder.name}</h2>
           {(selectedFolder.recipeIds || []).map((recipeId) => {
             const recipe = recipes.find((item) => item.id === recipeId);
             return recipe ? (
@@ -374,70 +384,100 @@ export function RecipeBook({ go }) {
             </div>
           ) : (
             <div className="recipe-book-list" data-testid="recipe-book-list">
-              {recipes.map((recipe) => (
-                <div className="recipe-book-card" key={recipe.id}>
-                  <button
-                    type="button"
-                    data-testid={`saved-recipe-${recipe.name}`}
-                    onClick={() => setSelectedRecipeId(recipe.id)}
-                  >
-                    <strong>{recipe.name}</strong>
-                    <small>
-                      {sourceLabel(recipe.source)} ·{" "}
-                      <span data-testid={`preparation-count-${recipe.name}`}>
-                        Preparada {recipe.preparationCount || 0} vezes
-                      </span>
-                    </small>
-                  </button>
-                  <button
-                    type="button"
-                    className="outline danger-outline"
-                    aria-label={`Remover ${recipe.name} do livro`}
-                    data-testid={`remove-recipe-${recipe.name}`}
-                    onClick={() => setRecipeToRemove(recipe)}
-                  >
-                    <Trash2 size={16} /> Remover do livro
-                  </button>
-                  {collections.length > 0 && (
-                    <select
-                      aria-label={`Adicionar ${recipe.name} à coleção`}
-                      data-testid={`collection-select-${recipe.name}`}
-                      defaultValue=""
-                      onChange={(event) => {
-                        if (event.target.value) {
-                          addRecipeToCollection(recipe.id, event.target.value);
-                        }
-                      }}
+              {recipes.map((recipe) => {
+                const recipeCollections = collections.filter((collection) =>
+                  (collection.recipeIds || []).includes(recipe.id),
+                );
+                const recipeFolders = folders.filter((folder) =>
+                  (folder.recipeIds || []).includes(recipe.id),
+                );
+                return (
+                  <div className="recipe-book-card" key={recipe.id}>
+                    <button
+                      type="button"
+                      data-testid={`saved-recipe-${recipe.name}`}
+                      onClick={() => setSelectedRecipeId(recipe.id)}
                     >
-                      <option value="">Adicionar à coleção</option>
-                      {collections.map((collection) => (
-                        <option key={collection.id} value={collection.id}>
-                          {collection.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {folders.length > 0 && (
-                    <select
-                      aria-label={`Adicionar ${recipe.name} à pasta`}
-                      data-testid={`folder-select-${recipe.name}`}
-                      defaultValue=""
-                      onChange={(event) => {
-                        if (event.target.value) {
-                          addRecipeToFolder(recipe.id, event.target.value);
-                        }
-                      }}
+                      <strong>{recipe.name}</strong>
+                      <small>
+                        {sourceLabel(recipe.source)} ·{" "}
+                        <span data-testid={`preparation-count-${recipe.name}`}>
+                          Preparada {recipe.preparationCount || 0} vezes
+                        </span>
+                      </small>
+                    </button>
+                    {(recipeCollections.length > 0 || recipeFolders.length > 0) && (
+                      <div className="recipe-memberships">
+                        {recipeCollections.length > 0 && (
+                          <small
+                            className="recipe-membership"
+                            data-testid={`recipe-collections-${recipe.name}`}
+                          >
+                            <strong>Coleções:</strong>{" "}
+                            {recipeCollections.map((collection) => collection.name).join(", ")}
+                          </small>
+                        )}
+                        {recipeFolders.length > 0 && (
+                          <small
+                            className="recipe-membership"
+                            data-testid={`recipe-folders-${recipe.name}`}
+                          >
+                            <strong>Pastas:</strong>{" "}
+                            {recipeFolders.map((folder) => folder.name).join(", ")}
+                          </small>
+                        )}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="outline danger-outline"
+                      aria-label={`Remover ${recipe.name} do livro`}
+                      data-testid={`remove-recipe-${recipe.name}`}
+                      onClick={() => setRecipeToRemove(recipe)}
                     >
-                      <option value="">Adicionar à pasta</option>
-                      {folders.map((folder) => (
-                        <option key={folder.id} value={folder.id}>
-                          {folder.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              ))}
+                      <Trash2 size={16} /> Remover do livro
+                    </button>
+                    {collections.length > 0 && (
+                      <select
+                        aria-label={`Adicionar ${recipe.name} à coleção`}
+                        data-testid={`collection-select-${recipe.name}`}
+                        defaultValue=""
+                        onChange={(event) => {
+                          if (event.target.value) {
+                            addRecipeToCollection(recipe.id, event.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">Adicionar à coleção</option>
+                        {collections.map((collection) => (
+                          <option key={collection.id} value={collection.id}>
+                            {collection.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {folders.length > 0 && (
+                      <select
+                        aria-label={`Adicionar ${recipe.name} à pasta`}
+                        data-testid={`folder-select-${recipe.name}`}
+                        defaultValue=""
+                        onChange={(event) => {
+                          if (event.target.value) {
+                            addRecipeToFolder(recipe.id, event.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">Adicionar à pasta</option>
+                        {folders.map((folder) => (
+                          <option key={folder.id} value={folder.id}>
+                            {folder.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -492,7 +532,7 @@ export function RecipeBook({ go }) {
           ))}
 
           <form
-            className="recipe-book-form"
+            className="recipe-book-form folder-form"
             onSubmit={(event) => {
               event.preventDefault();
               const result = createFolder(folderName);
@@ -522,16 +562,24 @@ export function RecipeBook({ go }) {
             </button>
           </form>
           {folders.map((folder) => (
-            <button
-              type="button"
-              className="recipe-group"
-              data-testid={`folder-${folder.name}`}
-              aria-label={`Abrir pasta ${folder.name}`}
-              key={folder.id}
-              onClick={() => setSelectedFolderId(folder.id)}
-            >
-              {folder.name}
-            </button>
+            <div className="recipe-group" key={folder.id}>
+              <button
+                type="button"
+                data-testid={`folder-${folder.name}`}
+                aria-label={`Abrir pasta ${folder.name}`}
+                onClick={() => setSelectedFolderId(folder.id)}
+              >
+                {folder.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Eliminar pasta ${folder.name}`}
+                data-testid={`delete-folder-${folder.name}`}
+                onClick={() => deleteFolder(folder.id)}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
         </>
       )}
