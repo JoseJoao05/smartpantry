@@ -15,6 +15,7 @@ export function Dashboard({ go }) {
   const { items } = useShoppingList();
   const { recipes } = useRecipeBook();
   const notificationCount = getNotifications({ products, items, recipes }).length;
+  const shoppingCount = items.filter((item) => !item.checked).length;
   const [selectOpen, setSelectOpen] = useState(false);
   const expiring = products
     .filter(isExpiringSoon)
@@ -30,7 +31,19 @@ export function Dashboard({ go }) {
           SmartPantry
         </span>
         <div className="header-actions">
-          <button aria-label="Lista de compras" data-testid="shopping-list-icon" onClick={() => go("shopping")}><ShoppingCart size={19} /></button>
+          <button
+            className="shopping-cart-trigger"
+            aria-label={`Lista de compras${shoppingCount ? ` (${shoppingCount} por comprar)` : ""}`}
+            data-testid="shopping-list-icon"
+            onClick={() => go("shopping")}
+          >
+            <ShoppingCart size={19} />
+            {shoppingCount > 0 && (
+              <span className="notification-badge" aria-hidden="true">
+                {shoppingCount > 9 ? "9+" : shoppingCount}
+              </span>
+            )}
+          </button>
           <button
             className="notification-trigger"
             aria-label={`Notificações${notificationCount ? ` (${notificationCount})` : ""}`}

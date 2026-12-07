@@ -470,6 +470,9 @@ button:disabled {
 .notification-trigger {
   position: relative;
 }
+.shopping-cart-trigger {
+  position: relative;
+}
 .notification-badge {
   position: absolute;
   top: -4px;
