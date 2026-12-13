@@ -4,6 +4,7 @@ import { BottomNav } from "../components/UI";
 import { usePantry } from "../context/PantryContext";
 import { UNITS, categoryLabel, daysUntil, isExpiringSoon } from "../services/pantryStorage";
 import {
+  canDetectBarcodes,
   createBarcodeDetector,
   detectBarcodeFromImage,
   lookupProductByBarcode,
@@ -58,8 +59,8 @@ function ProductForm({ initial, onSave, onCancel, onDelete }) {
   const cameraSupported =
     typeof navigator !== "undefined" &&
     typeof navigator.mediaDevices?.getUserMedia === "function";
-  const liveDetectionSupported =
-    typeof window !== "undefined" && "BarcodeDetector" in window;
+  // Nativo no Chrome/Android; no Safari/iOS usa o leitor ZXing (ver productLookup.js).
+  const liveDetectionSupported = canDetectBarcodes();
 
   useEffect(() => {
     setForm(initial || blank);

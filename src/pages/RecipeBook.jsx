@@ -8,7 +8,7 @@ import { RecipeImage } from "../components/RecipeImage";
 import { CookMode } from "../components/CookMode";
 import { cookModeBlocker } from "../services/cookMode";
 import { ingredientMatches, ingredientOverlap } from "../services/recipeService";
-import { recipeShoppingQuantity } from "../services/recipeShopping";
+import { matchListedUnit, recipeShoppingQuantity } from "../services/recipeShopping";
 import { usePantry } from "../context/PantryContext";
 
 function RecipeRemovalDialog({ recipe, onCancel, onConfirm }) {
@@ -187,7 +187,9 @@ export function RecipeBook({ go }) {
     missingIngredients.forEach((ingredient) => {
       if (linkedItems.some((item) => ingredientMatches(ingredient, item.name))) return;
       const { quantity, unit } = recipeShoppingQuantity(recipe, ingredient);
-      desired.push({ name: ingredient, quantity, unit, checked: false });
+      desired.push(
+        matchListedUnit({ name: ingredient, quantity, unit, checked: false }, shoppingItems),
+      );
       addedNames.push(ingredient);
     });
 

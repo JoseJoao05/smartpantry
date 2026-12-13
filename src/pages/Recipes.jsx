@@ -10,7 +10,7 @@ import { useShoppingList } from "../context/ShoppingListContext";
 import { useRecipeBook } from "../context/RecipeBookContext";
 import { daysUntil, isExpiringSoon } from "../services/pantryStorage";
 import { sourceLabel } from "../services/recipeBookStorage";
-import { recipeShoppingQuantity } from "../services/recipeShopping";
+import { matchListedUnit, recipeShoppingQuantity } from "../services/recipeShopping";
 import { dietLabel } from "../services/profileStorage";
 import { requestAiRecipe } from "../services/sousChefService";
 import {
@@ -918,7 +918,7 @@ export function Recipes({ go }) {
     if (!shoppingPickerRecipe) return;
     const selectedDraft = shoppingDraft.filter((entry) => entry.selected);
     const pantryOnly = selectedDraft.filter((entry) => entry.fromPantry);
-    const selected = selectedDraft
+    const draftEntries = selectedDraft
       .filter((entry) => !entry.fromPantry)
       .map((entry) => ({
         name: entry.ingredient,
@@ -928,7 +928,7 @@ export function Recipes({ go }) {
         preserveExisting: entry.preserveExisting,
       }));
     if (
-      selected.some(
+      draftEntries.some(
         (entry) =>
           !entry.name.trim() ||
           !Number.isFinite(entry.quantity) ||
@@ -940,6 +940,7 @@ export function Recipes({ go }) {
       return;
     }
 
+    const selected = draftEntries.map((entry) => matchListedUnit(entry, items));
     const recipeId = shoppingPickerRecipe.id;
     const linkedBefore = items.filter(
       (item) => Number(item.recipeQuantities?.[recipeId]) > 0,
